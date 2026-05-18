@@ -21,6 +21,8 @@ ANALYSIS_MODES = {
     "job_posting": "Target Job Posting",
     "target_role": "Target Role / Industry",
     "gap_analysis": "Skills Gap Analysis",
+    "improve": "Improve Profile",
+    "update": "Update Profile",
 }
 
 # ---------------------------------------------------------------------------
@@ -49,7 +51,10 @@ SECTION_LABELS = {
 # API parameters
 # ---------------------------------------------------------------------------
 
-MAX_TOKENS = 4096
+MAX_TOKENS = 8192
+MAX_TOKENS_MIN = 2048
+MAX_TOKENS_MAX = 16384
+MAX_TOKENS_STEP = 512
 ANALYSIS_TEMPERATURE = 0.3
 
 # ---------------------------------------------------------------------------

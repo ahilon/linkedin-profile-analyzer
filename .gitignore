@@ -1,6 +1,9 @@
 # Secrets
 .env
 
+# Claude Code — local overrides (machine-specific paths, personal hooks)
+.claude/settings.local.json
+
 # Python
 __pycache__/
 *.py[cod]

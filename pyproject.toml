@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "linkedin-optimizer"
-version = "0.1.0"
+version = "1.0.0b1"
 description = "AI-powered LinkedIn profile analyser and optimiser"
 authors = ["pz-aiagent"]
 package-mode = false
@@ -10,6 +10,7 @@ python = "^3.11"
 streamlit = "^1.35.0"
 anthropic = "^0.40.0"
 python-dotenv = "^1.0.0"
+fpdf2 = "^2.8.0"
 
 [tool.poetry.group.dev.dependencies]
 ruff = "^0.4.0"

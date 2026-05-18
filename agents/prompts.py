@@ -73,31 +73,70 @@ def build_prompt(profile: ProfileInput, target: AnalysisTarget) -> str:
     if target.mode == "target_role":
         role = target.target_role or "Not specified"
         industry = target.target_industry or "Not specified"
-        return (
+        additional = target.additional_info or ""
+        
+        prompt = (
             "Analyse this profile in the context of someone targeting the role and industry below.\n\n"
             f"TARGET ROLE: {role}\n"
-            f"TARGET INDUSTRY: {industry}\n\n"
-            f"PROFILE:\n{profile_block}\n\n"
+            f"TARGET INDUSTRY: {industry}\n"
+        )
+        if additional:
+            prompt += f"\nADDITIONAL CONTEXT:\n{additional}\n"
+        
+        prompt += (
+            f"\nPROFILE:\n{profile_block}\n\n"
             f"Return JSON matching this schema exactly:\n{_RESPONSE_SCHEMA}\n\n"
             "Return only valid JSON, no markdown fences."
         )
+        return prompt
 
     if target.mode == "gap_analysis":
         role = target.target_role or "Senior professional / career advancement"
         industry = target.target_industry or "Not specified"
-        return (
+        additional = target.additional_info or ""
+        
+        prompt = (
             "Perform a detailed skills gap analysis for this profile. "
             "Provide at least 5 learning recommendations with specific, real resources.\n\n"
             f"TARGET ROLE: {role}\n"
-            f"TARGET INDUSTRY: {industry}\n\n"
-            f"PROFILE:\n{profile_block}\n\n"
+            f"TARGET INDUSTRY: {industry}\n"
+        )
+        if additional:
+            prompt += f"\nADDITIONAL CONTEXT:\n{additional}\n"
+        
+        prompt += (
+            f"\nPROFILE:\n{profile_block}\n\n"
+            f"Return JSON matching this schema exactly:\n{_RESPONSE_SCHEMA}\n\n"
+            "Return only valid JSON, no markdown fences."
+        )
+        return prompt
+
+    if target.mode == "improve":
+        return (
+            "The user wants to improve their LinkedIn profile with new information. "
+            "Analyse how to best integrate the new information into the existing profile. "
+            "Provide specific suggestions for each section and rewritten versions.\n\n"
+            f"CURRENT PROFILE:\n{profile_block}\n\n"
+            f"NEW INFORMATION TO ADD:\n{target.improve_text}\n\n"
+            f"Return JSON matching this schema exactly:\n{_RESPONSE_SCHEMA}\n\n"
+            "Return only valid JSON, no markdown fences."
+        )
+
+    if target.mode == "update":
+        return (
+            "The user is updating their LinkedIn profile with information from their CV or notes. "
+            "Analyse the provided information and suggest how to integrate it into the existing profile. "
+            "Focus on enhancing and updating the profile content with the new data.\n\n"
+            f"CURRENT PROFILE:\n{profile_block}\n\n"
+            f"NEW INFORMATION / CV DATA:\n{target.update_text}\n\n"
             f"Return JSON matching this schema exactly:\n{_RESPONSE_SCHEMA}\n\n"
             "Return only valid JSON, no markdown fences."
         )
 
     # Default: general quality analysis
     return (
-        "Analyse this LinkedIn profile for overall quality, completeness, and effectiveness.\n\n"
+        "Analyse this LinkedIn profile for overall quality, completeness, and effectiveness. "
+        "Provide actionable feedback on how to improve each section.\n\n"
         f"PROFILE:\n{profile_block}\n\n"
         f"Return JSON matching this schema exactly:\n{_RESPONSE_SCHEMA}\n\n"
         "Return only valid JSON, no markdown fences."

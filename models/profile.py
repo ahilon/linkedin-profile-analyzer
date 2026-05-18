@@ -23,10 +23,13 @@ class ProfileInput:
 class AnalysisTarget:
     """Defines what the profile should be optimised against."""
 
-    mode: str  # 'general' | 'job_posting' | 'target_role' | 'gap_analysis'
+    mode: str  # 'general' | 'job_posting' | 'target_role' | 'gap_analysis' | 'improve' | 'update'
     job_posting: str = ""
     target_role: str = ""
     target_industry: str = ""
+    additional_info: str = ""  # Extra context for target_role/gap_analysis
+    improve_text: str = ""  # Text to improve profile with
+    update_text: str = ""  # Text with changes to update profile
 
 
 @dataclass
