@@ -1,0 +1,104 @@
+"""System and user prompts for the LinkedIn profile analyzer."""
+
+from models.profile import AnalysisTarget, ProfileInput
+
+SYSTEM_PROMPT = (
+    "You are an expert LinkedIn profile optimiser and career coach with deep knowledge of "
+    "ATS systems, recruiter behaviour, and modern hiring practices across all industries. "
+    "Analyse profiles and return actionable, specific feedback. "
+    "Always respond with valid JSON matching the exact schema provided — no markdown fences, "
+    "no extra text. Be honest and concrete; avoid generic platitudes. "
+    "Score guidelines: 0–40 = Poor, 41–60 = Needs Work, 61–80 = Good, 81–100 = Excellent."
+)
+
+_RESPONSE_SCHEMA = """\
+{
+  "overall_score": <integer 0-100>,
+  "summary": "<2-3 sentence executive summary>",
+  "sections": [
+    {
+      "name": "<section name>",
+      "score": <integer 0-100>,
+      "issues": ["<specific issue>"],
+      "suggestions": ["<actionable suggestion>"],
+      "rewritten": "<improved version or empty string>"
+    }
+  ],
+  "missing_keywords": ["<keyword>"],
+  "learning_recommendations": [
+    {
+      "skill": "<skill name>",
+      "reason": "<why this matters>",
+      "resources": ["<specific course, book, or certification>"]
+    }
+  ]
+}"""
+
+
+def _format_profile(profile: ProfileInput) -> str:
+    """Render a ProfileInput as a labelled text block for inclusion in a prompt."""
+    return (
+        f"Headline: {profile.headline or '(not provided)'}\n\n"
+        f"About/Summary:\n{profile.about or '(not provided)'}\n\n"
+        f"Work Experience:\n{profile.experience or '(not provided)'}\n\n"
+        f"Skills:\n{profile.skills or '(not provided)'}\n\n"
+        f"Education:\n{profile.education or '(not provided)'}\n\n"
+        f"Certifications:\n{profile.certifications or '(not provided)'}"
+    )
+
+
+def build_prompt(profile: ProfileInput, target: AnalysisTarget) -> str:
+    """Build the user-facing prompt for the given analysis mode.
+
+    Args:
+        profile: Populated profile sections.
+        target:  Analysis mode and optional target details.
+
+    Returns:
+        A fully-formed user prompt string ready to send to the API.
+    """
+    profile_block = _format_profile(profile)
+
+    if target.mode == "job_posting":
+        return (
+            "Analyse how well this LinkedIn profile matches the job posting below. "
+            "Identify gaps and provide specific optimisation advice.\n\n"
+            f"JOB POSTING:\n{target.job_posting}\n\n"
+            "---\n\n"
+            f"PROFILE:\n{profile_block}\n\n"
+            f"Return JSON matching this schema exactly:\n{_RESPONSE_SCHEMA}\n\n"
+            "Return only valid JSON, no markdown fences."
+        )
+
+    if target.mode == "target_role":
+        role = target.target_role or "Not specified"
+        industry = target.target_industry or "Not specified"
+        return (
+            "Analyse this profile in the context of someone targeting the role and industry below.\n\n"
+            f"TARGET ROLE: {role}\n"
+            f"TARGET INDUSTRY: {industry}\n\n"
+            f"PROFILE:\n{profile_block}\n\n"
+            f"Return JSON matching this schema exactly:\n{_RESPONSE_SCHEMA}\n\n"
+            "Return only valid JSON, no markdown fences."
+        )
+
+    if target.mode == "gap_analysis":
+        role = target.target_role or "Senior professional / career advancement"
+        industry = target.target_industry or "Not specified"
+        return (
+            "Perform a detailed skills gap analysis for this profile. "
+            "Provide at least 5 learning recommendations with specific, real resources.\n\n"
+            f"TARGET ROLE: {role}\n"
+            f"TARGET INDUSTRY: {industry}\n\n"
+            f"PROFILE:\n{profile_block}\n\n"
+            f"Return JSON matching this schema exactly:\n{_RESPONSE_SCHEMA}\n\n"
+            "Return only valid JSON, no markdown fences."
+        )
+
+    # Default: general quality analysis
+    return (
+        "Analyse this LinkedIn profile for overall quality, completeness, and effectiveness.\n\n"
+        f"PROFILE:\n{profile_block}\n\n"
+        f"Return JSON matching this schema exactly:\n{_RESPONSE_SCHEMA}\n\n"
+        "Return only valid JSON, no markdown fences."
+    )
