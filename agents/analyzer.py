@@ -34,7 +34,13 @@ class LinkedInAnalyzer:
         self._client = anthropic.Anthropic(api_key=api_key or os.environ["ANTHROPIC_API_KEY"])
         self.model_id = model_id
 
-    def analyze(self, profile: ProfileInput, target: AnalysisTarget, temperature: float | None = None, max_tokens: int | None = None) -> AnalysisResult:
+    def analyze(
+        self,
+        profile: ProfileInput,
+        target: AnalysisTarget,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ) -> AnalysisResult:
         """Run a full profile analysis and return structured results.
 
         **RAG Mode (Session-based context only):**
@@ -61,7 +67,12 @@ class LinkedInAnalyzer:
         raw = self._call_api(user_prompt, temperature, max_tokens)
         return self._parse_response(raw, self.model_id)
 
-    def _call_api(self, user_prompt: str, temperature: float | None = None, max_tokens: int | None = None) -> str:
+    def _call_api(
+        self,
+        user_prompt: str,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ) -> str:
         """Send the prompt to the Claude API and return the raw text response.
 
         Args:
@@ -161,7 +172,8 @@ class LinkedInAnalyzer:
         summary = data.get("summary", "")
         if truncated:
             summary += (
-                "\n\n⚠️ **Response was cut off** — the token limit was reached before the full analysis could be generated. "
+                "\n\n⚠️ **Response was cut off** — the token limit was reached before the full "
+                "analysis could be generated. "
                 "Increase **Max Response Tokens** in the sidebar and run the analysis again."
             )
 
@@ -175,7 +187,11 @@ class LinkedInAnalyzer:
             raw_response=raw,
         )
 
-    def translate_to_polish(self, result: AnalysisResult, max_tokens: int | None = None) -> AnalysisResult:
+    def translate_to_polish(
+        self,
+        result: AnalysisResult,
+        max_tokens: int | None = None,
+    ) -> AnalysisResult:
         """Translate an English analysis result to Polish.
 
         **RAG Mode (Session-based translation only):**

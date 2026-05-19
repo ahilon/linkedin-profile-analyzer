@@ -41,7 +41,8 @@ def render_sidebar() -> tuple[str, float, int, str, bool, str]:
     """Render the sidebar with model selection and temperature control.
 
     Returns:
-        Tuple of (model_id, temperature, max_tokens, default_lang, translation_confirmed, session_api_key).
+        Tuple of (model_id, temperature, max_tokens, default_lang, translation_confirmed,
+        session_api_key).
     """
     st.sidebar.title("⚙️ Settings")
 
@@ -159,7 +160,8 @@ def render_sidebar() -> tuple[str, float, int, str, bool, str]:
 
 
 def render_profile_inputs() -> tuple[ProfileInput, set[str]]:
-    """Render text inputs for all LinkedIn profile sections with per-section enable/disable checkboxes.
+    """Render text inputs for all LinkedIn profile sections with per-section enable/disable
+    checkboxes.
 
     Returns:
         Tuple of (:class:`~models.profile.ProfileInput`, excluded_sections).
@@ -167,10 +169,14 @@ def render_profile_inputs() -> tuple[ProfileInput, set[str]]:
         their text is preserved in session state and grayed out in the UI.
     """
     st.header("📋 Your LinkedIn Profile")
-    st.caption("Paste the text from each section. Uncheck sections to exclude them from analysis and save tokens.")
+    st.caption(
+        "Paste the text from each section. "
+        "Uncheck sections to exclude them from analysis and save tokens."
+    )
     st.info(
-        "💡 **Tip:** Use anonymized information. Remove real contact details, company names, and sensitive data. "
-        "Your input will NOT be used to train the model, only for this analysis session."
+        "💡 **Tip:** Use anonymized information. Remove real contact details, company names, "
+        "and sensitive data. Your input will NOT be used to train the model, only for this "
+        "analysis session."
     )
 
     excluded: set[str] = set()
@@ -238,7 +244,9 @@ def render_profile_inputs() -> tuple[ProfileInput, set[str]]:
             label_visibility="collapsed",
         )
 
-        chk_certifications = st.checkbox(SECTION_LABELS["certifications"], value=True, key="chk_certifications")
+        chk_certifications = st.checkbox(
+            SECTION_LABELS["certifications"], value=True, key="chk_certifications"
+        )
         if not chk_certifications:
             excluded.add("certifications")
         certifications = st.text_area(
@@ -277,8 +285,8 @@ def render_analysis_target() -> AnalysisTarget:
     """
     st.header("🎯 Analysis Target")
     st.info(
-        "🔒 **Session-based Analysis:** All information provided here is used only for this analysis "
-        "and is NOT stored or used for model training. Each session is independent and isolated."
+        "🔒 **Session-based Analysis:** All information provided here is used only for this "
+        "analysis and is NOT stored or used for model training. Each session is independent."
     )
 
     mode_labels = list(ANALYSIS_MODES.values())
@@ -335,14 +343,16 @@ def render_analysis_target() -> AnalysisTarget:
         improve_text = st.text_area(
             "Profile Improvements / New Information",
             height=300,
-            placeholder="Paste your improvements, new experiences, or additional information in text or Markdown format…",
+            placeholder="Paste your improvements, new experiences, or additional information "
+            "in text or Markdown format…",
         )
 
     elif mode == "update":
         update_text = st.text_area(
             "Update Information (CV, notes, or changes)",
             height=300,
-            placeholder="Paste your CV excerpt, change notes, or updated information in text or Markdown format…",
+            placeholder="Paste your CV excerpt, change notes, or updated information "
+            "in text or Markdown format…",
         )
 
     return AnalysisTarget(
@@ -549,12 +559,16 @@ def main() -> None:
 
     # Data privacy warning at the top
     st.warning(
-        "🔐 **Privacy Notice:** Your data is processed as context-only (RAG mode) and is NOT used to train the model. "
-        "However, it is transmitted to Anthropic's Claude API. **Do NOT paste sensitive personal data, "
-        "phone numbers, real emails, or confidential company information.** Use anonymized or sample data only."
+        "🔐 **Privacy Notice:** Your data is processed as context-only (RAG mode) and is NOT "
+        "used to train the model. However, it is transmitted to Anthropic's Claude API. "
+        "**Do NOT paste sensitive personal data, phone numbers, real emails, or confidential "
+        "company information.** Use anonymized or sample data only."
     )
 
-    model_id, temperature, max_tokens, default_lang, translation_confirmed, session_api_key = render_sidebar()
+    (
+        model_id, temperature, max_tokens,
+        default_lang, translation_confirmed, session_api_key,
+    ) = render_sidebar()
     api_key = session_api_key or None
 
     st.markdown("---")
@@ -579,7 +593,9 @@ def main() -> None:
             with st.spinner("Analysing your profile — this may take a few seconds…"):
                 try:
                     analyzer = LinkedInAnalyzer(model_id=model_id, api_key=api_key)
-                    result = analyzer.analyze(profile, target, temperature=temperature, max_tokens=max_tokens)
+                    result = analyzer.analyze(
+                        profile, target, temperature=temperature, max_tokens=max_tokens
+                    )
                     st.session_state["last_result"] = result
                     st.session_state["last_result_pl"] = None
                 except Exception as exc:  # noqa: BLE001
@@ -613,7 +629,8 @@ def main() -> None:
 
             if translate_to_pl and result_pl_in_state is None:
                 st.info(
-                    f"ℹ️ Translation runs a second API call using up to **{max_tokens:,} additional tokens** "
+                    f"ℹ️ Translation runs a second API call using up to "
+                    f"**{max_tokens:,} additional tokens** "
                     f"(~{max_tokens * 2:,} tokens total for this request)."
                 )
                 col_yes, col_no, _ = st.columns([1, 1, 4])

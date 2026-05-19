@@ -98,7 +98,8 @@ def build_prompt(profile: ProfileInput, target: AnalysisTarget) -> str:
         additional = target.additional_info or ""
         
         prompt = (
-            "Analyse this profile in the context of someone targeting the role and industry below.\n\n"
+            "Analyse this profile in the context of someone targeting the role and industry below."
+            "\n\n"
             f"TARGET ROLE: {role}\n"
             f"TARGET INDUSTRY: {industry}\n"
         )
@@ -147,8 +148,8 @@ def build_prompt(profile: ProfileInput, target: AnalysisTarget) -> str:
     if target.mode == "update":
         return (
             "The user is updating their LinkedIn profile with information from their CV or notes. "
-            "Analyse the provided information and suggest how to integrate it into the existing profile. "
-            "Focus on enhancing and updating the profile content with the new data.\n\n"
+            "Analyse the provided information and suggest how to integrate it into the existing "
+            "profile. Focus on enhancing and updating the profile content with the new data.\n\n"
             f"CURRENT PROFILE:\n{profile_block}\n\n"
             f"NEW INFORMATION / CV DATA:\n{target.update_text}\n\n"
             f"Return JSON matching this schema exactly:\n{_RESPONSE_SCHEMA}\n\n"

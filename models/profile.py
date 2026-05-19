@@ -16,7 +16,10 @@ class ProfileInput:
 
     def has_content(self) -> bool:
         """Return True if at least one meaningful section was filled in."""
-        return any([self.headline, self.about, self.experience, self.skills, self.education, self.certifications])
+        return any([
+            self.headline, self.about, self.experience,
+            self.skills, self.education, self.certifications,
+        ])
 
 
 @dataclass
