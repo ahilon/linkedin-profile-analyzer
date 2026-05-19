@@ -44,7 +44,7 @@ SECTION_LABELS = {
     "experience": "Work Experience",
     "skills": "Skills",
     "education": "Education",
-    "certifications": "Certifications (optional)",
+    "certifications": "Certifications",
 }
 
 # ---------------------------------------------------------------------------

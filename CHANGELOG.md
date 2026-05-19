@@ -5,14 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased] — 1.1.0
+## [Unreleased] — 1.2.0
 
 ### Planned
 - **Cost display** — show estimated token cost per request (input + output tokens, per-model pricing)
-- **Token usage optimisation** — smarter prompt trimming and response schema constraints to reduce average token consumption
-- **Translation improvements** — dedicated token budget for Polish translation; option to set default output language (English / Polish) in the sidebar
-- **API key in session** — allow users to paste their Anthropic API key directly in the UI without needing a `.env` file; key is stored in `st.session_state` only, never persisted
-- **Improved export documents** — better PDF layout (typography, spacing, section dividers); Markdown report formatting improvements
+- **Smarter prompt trimming** — response schema constraints and prompt length optimisation to reduce average token consumption
+
+---
+
+## [1.1.0] — 2026-05-19
+
+### Added
+- **Section selector** — checkbox per LinkedIn section (Headline, About/Summary, Work Experience, Skills, Education, Certifications); unchecked sections are excluded entirely from the API prompt, reducing token usage; text is preserved in session state and grayed out in the UI, not deleted
+- **Default language selector** — choose English or Polski as the default output language in the sidebar; translation always runs in the opposite direction
+- **Session-only API key input** — paste an Anthropic API key directly in the sidebar without a `.env` file; stored in `st.session_state` only, never written to disk, cleared on page refresh
+- **Translation cost confirmation** — when Polski default is selected, a checkbox confirms awareness of the ~2× token usage before analysis runs; English default shows a Proceed / Cancel dialog before translating
+
+### Fixed
+- **PDF bullet alignment** — multi-line bullet items now wrap with correct indentation; previously text ran side-by-side instead of stacking vertically
+- **XSS hardening** — `html.escape()` applied to all AI-generated content passed to `unsafe_allow_html` blocks (score card labels, keyword badges)
+
+### Changed
+- **Certifications** label no longer marked as "(optional)" — all sections are now uniformly optional via the section selector checkboxes
 
 ---
 

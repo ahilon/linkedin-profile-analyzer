@@ -35,16 +35,38 @@ _RESPONSE_SCHEMA = """\
 }"""
 
 
-def _format_profile(profile: ProfileInput) -> str:
-    """Render a ProfileInput as a labelled text block for inclusion in a prompt."""
-    return (
-        f"Headline: {profile.headline or '(not provided)'}\n\n"
-        f"About/Summary:\n{profile.about or '(not provided)'}\n\n"
-        f"Work Experience:\n{profile.experience or '(not provided)'}\n\n"
-        f"Skills:\n{profile.skills or '(not provided)'}\n\n"
-        f"Education:\n{profile.education or '(not provided)'}\n\n"
-        f"Certifications:\n{profile.certifications or '(not provided)'}"
-    )
+_ALL_SECTIONS = ("headline", "about", "experience", "skills", "education", "certifications")
+
+
+def _format_profile(profile: ProfileInput, excluded: set | None = None) -> str:
+    """Render a ProfileInput as a labelled text block for inclusion in a prompt.
+
+    Sections listed in *excluded* are omitted entirely to reduce token usage.
+    """
+    ex = excluded or set()
+
+    mapping = [
+        ("headline",       f"Headline: {profile.headline or '(not provided)'}"),
+        ("about",          f"About/Summary:\n{profile.about or '(not provided)'}"),
+        ("experience",     f"Work Experience:\n{profile.experience or '(not provided)'}"),
+        ("skills",         f"Skills:\n{profile.skills or '(not provided)'}"),
+        ("education",      f"Education:\n{profile.education or '(not provided)'}"),
+        ("certifications", f"Certifications:\n{profile.certifications or '(not provided)'}"),
+    ]
+
+    parts = [text for key, text in mapping if key not in ex]
+
+    prefix = ""
+    if ex:
+        active = [key for key in _ALL_SECTIONS if key not in ex]
+        if active:
+            prefix = (
+                f"IMPORTANT: The user has selected only these sections for analysis: "
+                f"{', '.join(active)}. Analyse and score ONLY these sections. "
+                f"Do not mention or score any other sections.\n\n"
+            )
+
+    return prefix + "\n\n".join(parts)
 
 
 def build_prompt(profile: ProfileInput, target: AnalysisTarget) -> str:
@@ -57,7 +79,7 @@ def build_prompt(profile: ProfileInput, target: AnalysisTarget) -> str:
     Returns:
         A fully-formed user prompt string ready to send to the API.
     """
-    profile_block = _format_profile(profile)
+    profile_block = _format_profile(profile, excluded=target.excluded_sections)
 
     if target.mode == "job_posting":
         return (

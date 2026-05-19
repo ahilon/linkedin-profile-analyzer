@@ -37,11 +37,11 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 
 
-def render_sidebar() -> tuple[str, float, int]:
+def render_sidebar() -> tuple[str, float, int, str, bool, str]:
     """Render the sidebar with model selection and temperature control.
 
     Returns:
-        Tuple of (model_id, temperature, max_tokens) selected by the user.
+        Tuple of (model_id, temperature, max_tokens, default_lang, translation_confirmed, session_api_key).
     """
     st.sidebar.title("⚙️ Settings")
 
@@ -91,6 +91,43 @@ def render_sidebar() -> tuple[str, float, int]:
         st.sidebar.caption("🔍 Extended — use for very long profiles")
 
     st.sidebar.markdown("---")
+    st.sidebar.markdown("### Output Language")
+    default_lang = st.sidebar.radio(
+        "Default Language",
+        ["English 🇬🇧", "Polski 🇵🇱"],
+        index=0,
+        horizontal=True,
+        key="default_lang_radio",
+        help="Results are always analysed in English. Polish adds a second translation call.",
+    )
+
+    translation_confirmed = True
+    if default_lang == "Polski 🇵🇱":
+        st.sidebar.warning(
+            "⚠️ Polish output runs a **second API call** after each analysis — "
+            f"token usage is approximately **2× higher** (~{max_tokens * 2:,} tokens total)."
+        )
+        translation_confirmed = st.sidebar.checkbox(
+            "I understand the extra cost",
+            key="translation_cost_confirm",
+        )
+
+    st.sidebar.markdown("---")
+    st.sidebar.markdown("### API Key (optional)")
+    session_api_key = st.sidebar.text_input(
+        "Anthropic API Key",
+        type="password",
+        placeholder="sk-ant-... (session only, never saved)",
+        key="session_api_key_input",
+        help=(
+            "Overrides the .env file for this session only. "
+            "Never written to disk — cleared automatically on page refresh."
+        ),
+    )
+    if session_api_key:
+        st.sidebar.caption("🔑 Session key active — not saved to disk")
+
+    st.sidebar.markdown("---")
     st.sidebar.markdown("### About")
     st.sidebar.info(
         "Paste your LinkedIn sections, choose what you are optimising for, "
@@ -113,7 +150,7 @@ def render_sidebar() -> tuple[str, float, int]:
         "\nUse **anonymized** or **sample** information instead."
     )
 
-    return model_id, temperature, max_tokens
+    return model_id, temperature, max_tokens, default_lang, translation_confirmed, session_api_key
 
 
 # ---------------------------------------------------------------------------
@@ -121,62 +158,110 @@ def render_sidebar() -> tuple[str, float, int]:
 # ---------------------------------------------------------------------------
 
 
-def render_profile_inputs() -> ProfileInput:
-    """Render text inputs for all LinkedIn profile sections.
+def render_profile_inputs() -> tuple[ProfileInput, set[str]]:
+    """Render text inputs for all LinkedIn profile sections with per-section enable/disable checkboxes.
 
     Returns:
-        :class:`~models.profile.ProfileInput` populated with whatever the user typed.
+        Tuple of (:class:`~models.profile.ProfileInput`, excluded_sections).
+        Unchecked sections are excluded from the prompt to save tokens;
+        their text is preserved in session state and grayed out in the UI.
     """
     st.header("📋 Your LinkedIn Profile")
-    st.caption("Paste the text from each section of your LinkedIn profile below.")
+    st.caption("Paste the text from each section. Uncheck sections to exclude them from analysis and save tokens.")
     st.info(
         "💡 **Tip:** Use anonymized information. Remove real contact details, company names, and sensitive data. "
         "Your input will NOT be used to train the model, only for this analysis session."
     )
 
+    excluded: set[str] = set()
+
     col1, col2 = st.columns(2)
 
     with col1:
+        chk_headline = st.checkbox(SECTION_LABELS["headline"], value=True, key="chk_headline")
+        if not chk_headline:
+            excluded.add("headline")
         headline = st.text_input(
             SECTION_LABELS["headline"],
             placeholder="e.g. Software Engineer at Acme Corp",
+            disabled=not chk_headline,
+            key="inp_headline",
+            label_visibility="collapsed",
         )
+
+        chk_about = st.checkbox(SECTION_LABELS["about"], value=True, key="chk_about")
+        if not chk_about:
+            excluded.add("about")
         about = st.text_area(
             SECTION_LABELS["about"],
             height=150,
             placeholder="Paste your About / Summary section here…",
+            disabled=not chk_about,
+            key="inp_about",
+            label_visibility="collapsed",
         )
+
+        chk_skills = st.checkbox(SECTION_LABELS["skills"], value=True, key="chk_skills")
+        if not chk_skills:
+            excluded.add("skills")
         skills = st.text_area(
             SECTION_LABELS["skills"],
             height=100,
             placeholder="Python, React, SQL, AWS, …",
+            disabled=not chk_skills,
+            key="inp_skills",
+            label_visibility="collapsed",
         )
 
     with col2:
+        chk_experience = st.checkbox(SECTION_LABELS["experience"], value=True, key="chk_experience")
+        if not chk_experience:
+            excluded.add("experience")
         experience = st.text_area(
             SECTION_LABELS["experience"],
             height=220,
             placeholder="Paste your work experience here (job titles, companies, bullet points)…",
+            disabled=not chk_experience,
+            key="inp_experience",
+            label_visibility="collapsed",
         )
+
+        chk_education = st.checkbox(SECTION_LABELS["education"], value=True, key="chk_education")
+        if not chk_education:
+            excluded.add("education")
         education = st.text_area(
             SECTION_LABELS["education"],
             height=80,
             placeholder="Degree · University · Graduation year",
+            disabled=not chk_education,
+            key="inp_education",
+            label_visibility="collapsed",
         )
+
+        chk_certifications = st.checkbox(SECTION_LABELS["certifications"], value=True, key="chk_certifications")
+        if not chk_certifications:
+            excluded.add("certifications")
         certifications = st.text_area(
             SECTION_LABELS["certifications"],
             height=80,
             placeholder="AWS Certified Solutions Architect, …",
+            disabled=not chk_certifications,
+            key="inp_certifications",
+            label_visibility="collapsed",
         )
 
+    if excluded:
+        active_count = 6 - len(excluded)
+        st.caption(f"📊 {active_count} / 6 sections selected — fewer sections = fewer tokens used")
+
     return ProfileInput(
-        headline=headline,
-        about=about,
-        experience=experience,
-        skills=skills,
-        education=education,
-        certifications=certifications,
-    )
+        headline=headline if chk_headline else "",
+        about=about if chk_about else "",
+        experience=experience if chk_experience else "",
+        skills=skills if chk_skills else "",
+        education=education if chk_education else "",
+        certifications=certifications if chk_certifications else "",
+    ), excluded
 
 
 # ---------------------------------------------------------------------------
@@ -290,8 +375,7 @@ def validate_inputs(profile: ProfileInput, target: AnalysisTarget) -> list[str]:
 
     if not profile.has_content():
         errors.append(
-            "Please fill in at least one profile section "
-            "(Headline, About, Experience, or Skills)."
+            "Please enable and fill in at least one profile section."
         )
     if target.mode == "job_posting" and not target.job_posting.strip():
         errors.append("Please paste a job posting for Job Posting analysis.")
@@ -346,29 +430,31 @@ def _score_card(score: int, label: str) -> None:
     )
 
 
-def render_results(result, result_pl=None) -> None:
+def render_results(result, result_pl=None, default_lang: str = "English 🇬🇧") -> None:
     """Render the full analysis result: scores, section feedback, keywords, roadmap, export.
 
     Args:
-        result: :class:`~models.profile.AnalysisResult` to display.
-        result_pl: Optional Polish translation of the result.
+        result:       :class:`~models.profile.AnalysisResult` to display.
+        result_pl:    Optional Polish translation of the result.
+        default_lang: Sidebar language selection — sets the initial radio state.
     """
     st.header("📊 Analysis Results")
     st.caption(f"Analysed with **{result.model_used}**")
 
-    # Language toggle
+    # Language toggle — default follows the sidebar setting
     if result_pl:
         col_lang1, col_lang2 = st.columns(2)
         with col_lang1:
-            show_english = st.radio(
+            lang_index = 1 if default_lang == "Polski 🇵🇱" else 0
+            show_lang = st.radio(
                 "Language",
                 ["English 🇬🇧", "Polski 🇵🇱"],
-                index=0,
+                index=lang_index,
                 horizontal=True,
                 key="language_toggle",
             )
-        
-        if show_english == "Polski 🇵🇱":
+
+        if show_lang == "Polski 🇵🇱":
             result = result_pl
 
     # Overall score + summary
@@ -468,13 +554,15 @@ def main() -> None:
         "phone numbers, real emails, or confidential company information.** Use anonymized or sample data only."
     )
 
-    model_id, temperature, max_tokens = render_sidebar()
+    model_id, temperature, max_tokens, default_lang, translation_confirmed, session_api_key = render_sidebar()
+    api_key = session_api_key or None
 
     st.markdown("---")
-    profile = render_profile_inputs()
+    profile, excluded_sections = render_profile_inputs()
 
     st.markdown("---")
     target = render_analysis_target()
+    target.excluded_sections = excluded_sections
 
     st.markdown("---")
     if st.button("🚀 Analyse Profile", type="primary", use_container_width=True):
@@ -482,41 +570,78 @@ def main() -> None:
         if errors:
             for error in errors:
                 st.error(error)
+        elif default_lang == "Polski 🇵🇱" and not translation_confirmed:
+            st.error(
+                "Please confirm the extra token cost in the sidebar "
+                "(check **I understand the extra cost**) before running a Polish analysis."
+            )
         else:
             with st.spinner("Analysing your profile — this may take a few seconds…"):
                 try:
-                    analyzer = LinkedInAnalyzer(model_id=model_id)
+                    analyzer = LinkedInAnalyzer(model_id=model_id, api_key=api_key)
                     result = analyzer.analyze(profile, target, temperature=temperature, max_tokens=max_tokens)
                     st.session_state["last_result"] = result
                     st.session_state["last_result_pl"] = None
                 except Exception as exc:  # noqa: BLE001
                     st.error(f"Analysis failed: {exc}")
+                    st.stop()
+
+            # Auto-translate when Polish is the default language
+            if default_lang == "Polski 🇵🇱":
+                with st.spinner("Translating to Polish — proszę czekać…"):
+                    try:
+                        analyzer = LinkedInAnalyzer(model_id=model_id, api_key=api_key)
+                        result_pl = analyzer.translate_to_polish(
+                            st.session_state["last_result"], max_tokens=max_tokens
+                        )
+                        st.session_state["last_result_pl"] = result_pl
+                    except Exception as exc:  # noqa: BLE001
+                        st.error(f"Translation failed: {exc}")
 
     if "last_result" in st.session_state:
         st.markdown("---")
-        
-        # Polish translation checkbox
-        col_checkbox1, col_checkbox2 = st.columns([3, 1])
-        with col_checkbox1:
+
+        result_pl_in_state = st.session_state.get("last_result_pl")
+
+        # Manual translation toggle (only for English default)
+        if default_lang == "English 🇬🇧":
             translate_to_pl = st.checkbox(
                 "🇵🇱 Translate to Polish / Przetłumacz na polski",
                 value=False,
-                key="translate_checkbox"
+                key="translate_checkbox",
             )
-        
-        # Translate if checkbox is checked and translation not yet done
-        if translate_to_pl and st.session_state.get("last_result_pl") is None:
-            with st.spinner("Translating to Polish — proszę czekać…"):
-                try:
-                    analyzer = LinkedInAnalyzer(model_id=model_id)
-                    result_pl = analyzer.translate_to_polish(st.session_state["last_result"], max_tokens=max_tokens)
-                    st.session_state["last_result_pl"] = result_pl
-                except Exception as exc:  # noqa: BLE001
-                    st.error(f"Translation failed: {exc}")
-        
-        # Render results (English by default, Polish if checkbox is checked and translation exists)
-        result_pl = st.session_state.get("last_result_pl") if translate_to_pl else None
-        render_results(st.session_state["last_result"], result_pl)
+
+            if translate_to_pl and result_pl_in_state is None:
+                st.info(
+                    f"ℹ️ Translation runs a second API call using up to **{max_tokens:,} additional tokens** "
+                    f"(~{max_tokens * 2:,} tokens total for this request)."
+                )
+                col_yes, col_no, _ = st.columns([1, 1, 4])
+                with col_yes:
+                    confirm = st.button("✅ Proceed", key="confirm_translation_btn")
+                with col_no:
+                    if st.button("❌ Cancel", key="cancel_translation_btn"):
+                        st.session_state["translate_checkbox"] = False
+                        st.rerun()
+
+                if confirm:
+                    with st.spinner("Translating to Polish — proszę czekać…"):
+                        try:
+                            analyzer = LinkedInAnalyzer(model_id=model_id, api_key=api_key)
+                            result_pl_in_state = analyzer.translate_to_polish(
+                                st.session_state["last_result"], max_tokens=max_tokens
+                            )
+                            st.session_state["last_result_pl"] = result_pl_in_state
+                            st.rerun()
+                        except Exception as exc:  # noqa: BLE001
+                            st.error(f"Translation failed: {exc}")
+
+            result_pl = result_pl_in_state if translate_to_pl else None
+        else:
+            # Polish default — translation already done automatically
+            result_pl = result_pl_in_state
+
+        render_results(st.session_state["last_result"], result_pl, default_lang=default_lang)
 
 
 if __name__ == "__main__":

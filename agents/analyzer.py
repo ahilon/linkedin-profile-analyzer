@@ -23,13 +23,15 @@ load_dotenv()
 class LinkedInAnalyzer:
     """Orchestrates profile analysis: builds prompts, calls Claude, parses results."""
 
-    def __init__(self, model_id: str) -> None:
+    def __init__(self, model_id: str, api_key: str | None = None) -> None:
         """Initialise the analyser with a specific Claude model.
 
         Args:
             model_id: Anthropic model identifier, e.g. ``'claude-sonnet-4-6'``.
+            api_key:  Optional API key override. Falls back to ANTHROPIC_API_KEY env var.
+                      Never persisted — used only for the lifetime of this instance.
         """
-        self._client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+        self._client = anthropic.Anthropic(api_key=api_key or os.environ["ANTHROPIC_API_KEY"])
         self.model_id = model_id
 
     def analyze(self, profile: ProfileInput, target: AnalysisTarget, temperature: float | None = None, max_tokens: int | None = None) -> AnalysisResult:
