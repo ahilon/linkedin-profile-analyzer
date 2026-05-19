@@ -65,7 +65,6 @@ def result_to_pdf(result: AnalysisResult) -> bytes:
     from fpdf import FPDF  # imported lazily — not required for Markdown-only usage
 
     def clean(text: str) -> str:
-        """Remove emoji and other characters outside the Basic Multilingual Plane."""
         return re.sub(r"[\U0001F000-\U0001FFFF\U00002600-\U000027BF⭐⭕]+", "", text).strip()
 
     def score_rgb(score: int) -> tuple[int, int, int]:
@@ -79,15 +78,28 @@ def result_to_pdf(result: AnalysisResult) -> bytes:
     pdf.set_margins(20, 20, 20)
     pdf.set_auto_page_break(auto=True, margin=20)
 
-    # Load a Unicode-capable font from the system, fall back to built-in Helvetica.
     unicode_font = _load_unicode_font(pdf)
 
     def fnt(bold: bool = False, size: int = 11) -> None:
         style = "B" if bold else ""
-        if unicode_font:
-            pdf.set_font(unicode_font, style, size)
-        else:
-            pdf.set_font("Helvetica", style, size)
+        pdf.set_font(unicode_font if unicode_font else "Helvetica", style, size)
+
+    def bullets(items: list[str], color: tuple[int, int, int], size: int = 10) -> None:
+        """Render a bulleted list with correct indentation on line-wrap."""
+        INDENT = 7
+        orig_lm = pdf.l_margin
+        fnt(size=size)
+        pdf.set_text_color(*color)
+        for item in items:
+            y = pdf.get_y()
+            pdf.set_x(orig_lm)
+            pdf.cell(INDENT, 5, "-")
+            # Temporarily shift left margin so multi_cell wraps at the same indent
+            pdf.set_left_margin(orig_lm + INDENT)
+            pdf.set_xy(orig_lm + INDENT, y)
+            pdf.multi_cell(pdf.w - (orig_lm + INDENT) - pdf.r_margin, 5, clean(item))
+            pdf.set_left_margin(orig_lm)
+            pdf.set_x(orig_lm)
 
     pdf.add_page()
     eff_w = pdf.w - pdf.l_margin - pdf.r_margin
@@ -129,41 +141,36 @@ def result_to_pdf(result: AnalysisResult) -> bytes:
         for sec in result.sections:
             sr, sg, sb = score_rgb(sec.score)
 
+            # Section name (truncated if needed) + score on same line
             fnt(bold=True, size=11)
             pdf.set_text_color(15, 23, 42)
-            pdf.cell(eff_w - 25, 7, clean(sec.name))
+            pdf.set_x(pdf.l_margin)
+            pdf.cell(eff_w - 26, 7, clean(sec.name), new_x="RIGHT", new_y="TOP")
             pdf.set_text_color(sr, sg, sb)
-            pdf.cell(25, 7, f"{sec.score}/100", align="R", new_x="LMARGIN", new_y="NEXT")
+            pdf.cell(26, 7, f"{sec.score}/100", align="R", new_x="LMARGIN", new_y="NEXT")
 
             # Progress bar
             bx, by, bh = pdf.l_margin, pdf.get_y(), 3
             pdf.set_fill_color(226, 232, 240)
             pdf.rect(bx, by, eff_w, bh, style="F")
-            filled = max(1, eff_w * sec.score / 100) if sec.score > 0 else 0
-            if filled:
+            filled = eff_w * sec.score / 100
+            if filled > 0:
                 pdf.set_fill_color(sr, sg, sb)
                 pdf.rect(bx, by, filled, bh, style="F")
             pdf.set_y(by + bh + 4)
+            pdf.set_x(pdf.l_margin)
 
             if sec.issues:
                 fnt(bold=True, size=10)
                 pdf.set_text_color(30, 41, 59)
                 pdf.cell(0, 6, "Issues:", new_x="LMARGIN", new_y="NEXT")
-                fnt(size=10)
-                pdf.set_text_color(71, 85, 105)
-                for issue in sec.issues:
-                    pdf.cell(5, 5, "-")
-                    pdf.multi_cell(eff_w - 5, 5, clean(issue))
+                bullets(sec.issues, (71, 85, 105))
 
             if sec.suggestions:
                 fnt(bold=True, size=10)
                 pdf.set_text_color(30, 41, 59)
                 pdf.cell(0, 6, "Suggestions:", new_x="LMARGIN", new_y="NEXT")
-                fnt(size=10)
-                pdf.set_text_color(51, 65, 85)
-                for s in sec.suggestions:
-                    pdf.cell(5, 5, "-")
-                    pdf.multi_cell(eff_w - 5, 5, clean(s))
+                bullets(sec.suggestions, (51, 65, 85))
 
             if sec.rewritten:
                 fnt(bold=True, size=10)
@@ -172,9 +179,11 @@ def result_to_pdf(result: AnalysisResult) -> bytes:
                 fnt(size=10)
                 pdf.set_fill_color(240, 253, 244)
                 pdf.set_text_color(22, 101, 52)
+                pdf.set_x(pdf.l_margin)
                 pdf.multi_cell(eff_w, 5, clean(sec.rewritten), fill=True)
 
             pdf.ln(5)
+            pdf.set_x(pdf.l_margin)
 
     # Missing keywords
     if result.missing_keywords:
@@ -185,6 +194,7 @@ def result_to_pdf(result: AnalysisResult) -> bytes:
         pdf.ln(2)
         fnt(size=10)
         pdf.set_text_color(51, 65, 85)
+        pdf.set_x(pdf.l_margin)
         pdf.multi_cell(eff_w, 6, ", ".join(result.missing_keywords))
         pdf.ln(4)
 
@@ -199,20 +209,19 @@ def result_to_pdf(result: AnalysisResult) -> bytes:
         for i, rec in enumerate(result.learning_recommendations, 1):
             fnt(bold=True, size=11)
             pdf.set_text_color(30, 41, 59)
+            pdf.set_x(pdf.l_margin)
             pdf.cell(0, 7, f"{i}. {clean(rec.skill)}", new_x="LMARGIN", new_y="NEXT")
             fnt(size=10)
             pdf.set_text_color(71, 85, 105)
+            pdf.set_x(pdf.l_margin)
             pdf.multi_cell(eff_w, 5, clean(rec.reason))
             if rec.resources:
                 fnt(bold=True, size=10)
                 pdf.set_text_color(30, 41, 59)
                 pdf.cell(0, 5, "Resources:", new_x="LMARGIN", new_y="NEXT")
-                fnt(size=10)
-                pdf.set_text_color(71, 85, 105)
-                for resource in rec.resources:
-                    pdf.cell(5, 5, "-")
-                    pdf.multi_cell(eff_w - 5, 5, clean(resource))
+                bullets(rec.resources, (71, 85, 105))
             pdf.ln(3)
+            pdf.set_x(pdf.l_margin)
 
     return bytes(pdf.output())
 

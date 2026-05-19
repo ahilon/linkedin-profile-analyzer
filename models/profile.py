@@ -16,7 +16,7 @@ class ProfileInput:
 
     def has_content(self) -> bool:
         """Return True if at least one meaningful section was filled in."""
-        return any([self.headline, self.about, self.experience, self.skills])
+        return any([self.headline, self.about, self.experience, self.skills, self.education, self.certifications])
 
 
 @dataclass
@@ -24,6 +24,7 @@ class AnalysisTarget:
     """Defines what the profile should be optimised against."""
 
     mode: str  # 'general' | 'job_posting' | 'target_role' | 'gap_analysis' | 'improve' | 'update'
+    excluded_sections: set = field(default_factory=set)  # section keys to skip entirely
     job_posting: str = ""
     target_role: str = ""
     target_industry: str = ""
